@@ -40,4 +40,8 @@ app.use("/api/account-services", accountServiceRoutes);
 
 app.use(errorHandler);
 
+app.get("/api/health", (_req, res) => {
+  res.json({ status: "ok", ts: Date.now() });
+});
+
 export default app;

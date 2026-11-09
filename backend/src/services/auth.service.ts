@@ -8,7 +8,8 @@ import { SystemSetting } from "../models/systemSetting.model";
 import { AppError } from "../utils/AppError";
 import { generateAccessToken, generateRefreshToken, generateHexToken } from "../utils/tokens";
 import { sendEmail } from "./email.service";
-import { welcomeEmail, emailVerificationEmail, passwordResetEmail } from "../emails";
+import { welcomeEmail, emailVerificationEmail, passwordResetEmail, newReferralRegisteredEmail } from "../emails";
+import { sendSystemMessage } from "./inAppMessage.service";
 import { ProfileType } from "../models/profile.model";
 import { RegisterInput } from "../utils/validators/auth.validator";
 
@@ -46,22 +47,70 @@ export const registerUser = async (data: RegisterInput, type: ProfileType, ip: s
   // create profile based on type
   let profile;
   if (type === "Trader") {
+    let referrerUser = null;
+    let referrerProfile = null;
+
+    if (data.referredBy && data.referredBy.trim()) {
+      const cleanRef = data.referredBy.trim();
+      const escapedRef = cleanRef.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+      // 1. Try finding by username in User (case-insensitive)
+      referrerUser = await User.findOne({
+        username: { $regex: new RegExp(`^${escapedRef}$`, "i") },
+      });
+
+      // 2. If not found by username, try finding by referralCode in TraderProfile (case-insensitive)
+      if (!referrerUser) {
+        referrerProfile = await TraderProfile.findOne({
+          referralCode: { $regex: new RegExp(`^${escapedRef}$`, "i") },
+        });
+        if (referrerProfile?.user) {
+          referrerUser = await User.findById(referrerProfile.user);
+        }
+      } else {
+        referrerProfile = await TraderProfile.findOne({ user: referrerUser._id });
+      }
+
+      // Avoid self-referral
+      if (referrerUser && String(referrerUser._id) === String(user._id)) {
+        referrerUser = null;
+        referrerProfile = null;
+      }
+    }
+
     profile = await TraderProfile.create({
       user: user._id,
       type: "Trader",
       referralCode: data.username,
-      referredBy: data.referredBy,
+      referredBy: referrerUser ? referrerUser.username : (data.referredBy?.trim() || undefined),
+      referrer: referrerUser ? referrerUser._id : undefined,
     });
 
-    if (data.referredBy) {
-      const referrerUser = await User.findOne({
-        $or: [{ username: data.referredBy }, { referralCode: data.referredBy }],
+    if (referrerUser && referrerProfile) {
+      await TraderProfile.findByIdAndUpdate(referrerProfile._id, {
+        $inc: { totalReferrals: 1 },
       });
-      if (referrerUser) {
-        await TraderProfile.findOneAndUpdate(
-          { user: referrerUser._id },
-          { $inc: { totalReferrals: 1 } }
-        );
+
+      // Send in-app notification to referrer
+      await sendSystemMessage(
+        String(referrerUser._id),
+        "New Referral Registered! 👥",
+        `Trader @${user.username} has just registered using your referral link. You will earn an instant 3% cash bonus once they complete their first deposit!`,
+        "General"
+      ).catch((e) => console.error("Referral registration in-app notification failed", e));
+
+      // Send email notification to referrer
+      if (referrerUser.email) {
+        const clientUrl = process.env.CLIENT_URL || "https://alphariseglobal.vercel.app";
+        await sendEmail(
+          referrerUser.email,
+          "New Referral Registered - Alpha Rise Global",
+          newReferralRegisteredEmail(
+            referrerUser.username,
+            user.username,
+            `${clientUrl}/dashboard`
+          )
+        ).catch((e) => console.error("Referral registration email failed", e));
       }
     }
   } else {

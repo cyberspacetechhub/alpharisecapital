@@ -16,3 +16,8 @@ export {
 export { loanApprovedEmail, loanRejectedEmail, loanDueReminderEmail } from "./templates/loan";
 export { positionClosedEmail } from "./templates/position";
 export { inAppMessageNotificationEmail } from "./templates/inAppMessage";
+export {
+  referralBonusEarnedEmail,
+  newReferralRegisteredEmail,
+  referralCashoutEmail,
+} from "./templates/referral";

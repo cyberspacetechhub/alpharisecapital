@@ -8,6 +8,8 @@ export const userApi = {
   changePassword: (data: object) => api.patch("/users/me/password", data),
   submitKyc: (data: object) => api.post("/users/me/kyc", data),
   uploadFile: (formData: FormData) => api.post("/users/me/upload", formData),
+  getMyReferrals: () => api.get("/users/me/referrals"),
+  cashoutReferralBonus: () => api.post("/users/me/referral-cashout"),
   // executor
   getAllTraders: (params?: object) => api.get("/users/traders", { params }),
   getTraderDetails: (id: string) => api.get(`/users/traders/${id}`),

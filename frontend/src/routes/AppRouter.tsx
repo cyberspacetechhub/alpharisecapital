@@ -22,6 +22,7 @@ import TraderLayout from "../components/layout/TraderLayout";
 import TraderDashboard from "../pages/trader/TraderDashboard";
 import DepositPage from "../pages/trader/deposit/DepositPage";
 import TraderTransactionsPage from "../pages/trader/transactions/TransactionsPage";
+import ReferralPage from "../pages/trader/referral/ReferralPage";
 import WithdrawalPage from "../pages/trader/withdrawal/WithdrawalPage";
 import InvestmentsPage from "../pages/trader/investments/InvestmentsPage";
 import PositionsPage from "../pages/trader/positions/PositionsPage";
@@ -82,6 +83,7 @@ const AppRouter = () => (
           <Route path="positions" element={<PositionsPage />} />
           <Route path="loans" element={<LoansPage />} />
           <Route path="transactions" element={<TraderTransactionsPage />} />
+          <Route path="referral" element={<ReferralPage />} />
           <Route path="wallet" element={<WalletPage />} />
           <Route path="wallet/connect" element={<ConnectWalletPage />} />
           <Route path="stocks" element={<StocksPage />} />

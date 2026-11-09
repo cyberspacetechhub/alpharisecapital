@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import { authApi } from "../../api/auth.api";
 import { useAuthStore } from "../../store/auth.store";
+import { pingServer } from "../../utils/keepAlive";
 
 interface LoginForm {
   identifier: string;
@@ -27,6 +28,9 @@ const LoginPage = () => {
   const [serverError, setServerError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  // Silently pre-ping the server on mount so it's warm before the user submits
+  useEffect(() => { pingServer(); }, []);
 
   const {
     register,

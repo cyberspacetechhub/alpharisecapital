@@ -57,6 +57,17 @@ export const submitKyc = asyncHandler(async (req: AuthRequest, res: Response) =>
   res.json({ success: true, data: result });
 });
 
+export const cashoutReferralBonus = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { cashoutReferralBonus: cashout } = await import("../services/transaction.service");
+  const result = await cashout(req.userId!);
+  res.json({ success: true, data: result });
+});
+
+export const getMyReferrals = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const data = await userService.getMyReferrals(req.userId!);
+  res.json({ success: true, data });
+});
+
 // ─── Executor: Trader Management ─────────────────────────────────────────────
 
 export const getAllTraders = asyncHandler(async (req: AuthRequest, res: Response) => {

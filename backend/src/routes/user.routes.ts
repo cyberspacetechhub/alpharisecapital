@@ -18,6 +18,8 @@ router.patch("/me/avatar", upload.any(), userController.updateAvatar);
 router.post("/me/upload", upload.any(), userController.uploadFile);
 router.patch("/me/password", validate(changePasswordSchema), userController.changePassword);
 router.post("/me/kyc", validate(kycSubmitSchema), userController.submitKyc);
+router.get("/me/referrals", userController.getMyReferrals);
+router.post("/me/referral-cashout", userController.cashoutReferralBonus);
 
 // ─── Executor: Trader Management ─────────────────────────────────────────────
 router.get("/executor-stats", authorize("Executor"), userController.getExecutorStats);

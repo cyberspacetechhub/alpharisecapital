@@ -12,6 +12,9 @@ import { AppError } from "../utils/AppError";
 import { uploadImage, uploadBuffer } from "./cloudinary.service";
 import { UpdateProfileInput, KycSubmitInput } from "../utils/validators/user.validator";
 import { generateAccessToken, generateRefreshToken } from "../utils/tokens";
+import { sendSystemMessage } from "./inAppMessage.service";
+import { sendEmail } from "./email.service";
+import { referralCashoutEmail } from "../emails";
 
 // ─── Get My Full Profile ──────────────────────────────────────────────────────
 
@@ -134,6 +137,46 @@ export const submitKyc = async (userId: string, data: KycSubmitInput) => {
   user.kycStatus = "pending";
   await user.save();
   return { kycStatus: user.kycStatus };
+};
+
+// ─── Trader: Get My Referrals ────────────────────────────────────────────────
+
+export const getMyReferrals = async (userId: string) => {
+  const profile = await TraderProfile.findOne({ user: userId }).lean();
+  if (!profile) throw new AppError("Profile not found", 404);
+
+  const referralCode = (profile as any).referralCode;
+  const username = (await User.findById(userId).select("username").lean())?.username;
+
+  const referredProfiles = await TraderProfile.find({
+    referredBy: { $in: [username, referralCode].filter(Boolean) },
+  }).select("user").lean();
+
+  const referredUserIds = referredProfiles.map((p) => p.user);
+
+  const referrals = await User.find({ _id: { $in: referredUserIds } })
+    .select("username fullName email createdAt totalDeposited isVerified")
+    .sort({ createdAt: -1 })
+    .lean();
+
+  // For each referral, check if bonus was already awarded
+  const bonusTxs = await Transaction.find({
+    user: userId,
+    type: "bonus",
+    "meta.isFirstDepositBonus": true,
+    "meta.referredUserId": { $in: referredUserIds },
+  }).select("meta.referredUserId meta.bonusAmount amount").lean();
+
+  const bonusMap = new Map<string, number>();
+  for (const tx of bonusTxs) {
+    bonusMap.set(String((tx.meta as any).referredUserId), tx.amount);
+  }
+
+  return referrals.map((r) => ({
+    ...r,
+    bonusEarned: bonusMap.get(String(r._id)) ?? 0,
+    hasDeposited: (r.totalDeposited ?? 0) > 0,
+  }));
 };
 
 // ─── Executor: Get All Traders ────────────────────────────────────────────────

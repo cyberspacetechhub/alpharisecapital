@@ -702,13 +702,13 @@ export default function TraderDashboard() {
             </span>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-base font-bold text-white">Refer & Earn 5% Commission</h3>
+                <h3 className="text-base font-bold text-white">Refer & Earn 3% Commission</h3>
                 <span className="bg-[#00c076]/20 text-[#00e676] border border-[#00c076]/40 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider">
-                  5% Bonus
+                  3% Bonus
                 </span>
               </div>
               <p className="text-xs text-gray-400 mt-0.5 leading-relaxed">
-                Invite fellow traders to Alpha Rise Global. Earn an instant 5% cash bonus on every approved deposit made by your referrals.
+                Invite fellow traders to Alpha Rise Global. Earn an instant 3% cash bonus on every first deposit made by your referrals.
               </p>
             </div>
           </div>
