@@ -45,7 +45,7 @@ export default function ReferralPage() {
     },
   });
 
-  const bonus = (dash as any)?.bonus ?? 0;
+  const bonus = (dash as any)?.referralBonus ?? 0;
   const totalReferrals = (dash as any)?.totalReferrals ?? referrals.length;
   const referralCode = (dash as any)?.referralCode ?? (dash as any)?.username ?? "";
   const referralLink =

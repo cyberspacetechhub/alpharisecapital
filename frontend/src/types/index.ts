@@ -24,6 +24,9 @@ export interface User {
   totalWithdrawn: number;
   totalInvested: number;
   totalEarnings: number;
+  profitBalance?: number;
+  referralBonus?: number;
+  bonus?: number;
   creditScore: number;
   loanLimit: number;
   canReinvest?: boolean;
@@ -204,6 +207,8 @@ export interface DashboardSummary {
   totalInvested: number;
   totalEarnings: number;
   bonus?: number;
+  profitBalance?: number;
+  referralBonus?: number;
   referralCode?: string;
   referredBy?: string | null;
   totalReferrals?: number;

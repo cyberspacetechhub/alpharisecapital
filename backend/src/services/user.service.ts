@@ -32,7 +32,7 @@ export const getMyProfile = async (userId: string) => {
 export const getMyDashboard = async (userId: string) => {
   const [user, profile, activeInvestments, openPositions, activeLoans] = await Promise.all([
     User.findById(userId)
-      .select("username email balance investedBalance pendingWithdrawal escrow totalDeposited totalWithdrawn totalInvested totalEarnings bonus creditScore loanLimit kycStatus isVerified canReinvest")
+      .select("username email balance profitBalance investedBalance pendingWithdrawal escrow totalDeposited totalWithdrawn totalInvested totalEarnings bonus referralBonus creditScore loanLimit kycStatus isVerified canReinvest")
       .lean(),
     Profile.findOne({ user: userId }).lean(),
     Transaction.countDocuments({ user: userId, type: { $in: ["investment", "reinvestment"] }, status: "approved" }),
@@ -514,7 +514,10 @@ export const deleteTrader = async (userId: string) => {
 export type BalanceActionType =
   | "credit_balance"
   | "credit_profit"
+  | "credit_trading"
   | "credit_bonus"
+  | "credit_referral_bonus"
+  | "deposit_with_method"
   | "clear_available_balance"
   | "clear_all_balances"
   | "debit";
@@ -522,8 +525,9 @@ export type BalanceActionType =
 export interface ManageBalanceInput {
   action: BalanceActionType;
   amount?: number;
-  targetBalance?: "main" | "trading" | "profit" | "bonus";
+  targetBalance?: "main" | "trading" | "profit" | "bonus" | "referral_bonus";
   memo?: string;
+  methodId?: string;
 }
 
 export const manageTraderBalance = async (
@@ -534,7 +538,7 @@ export const manageTraderBalance = async (
   const user = await User.findById(userId);
   if (!user) throw new AppError("Trader not found", 404);
 
-  const { action, amount = 0, targetBalance = "main", memo = "" } = data;
+  const { action, amount = 0, targetBalance = "main", memo = "", methodId } = data;
   const numAmount = Math.abs(Number(amount));
   const reference = `ADM-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
@@ -543,10 +547,9 @@ export const manageTraderBalance = async (
   let txDescription: string = memo || action;
 
   switch (action) {
+    case "deposit_with_method":
     case "credit_balance": {
-      if (isNaN(numAmount) || numAmount <= 0) {
-        throw new AppError("Amount must be greater than 0", 400);
-      }
+      if (isNaN(numAmount) || numAmount <= 0) throw new AppError("Amount must be greater than 0", 400);
       user.balance += numAmount;
       user.totalDeposited += numAmount;
       txType = "admin_credit";
@@ -554,21 +557,32 @@ export const manageTraderBalance = async (
       break;
     }
     case "credit_profit": {
-      if (isNaN(numAmount) || numAmount <= 0) {
-        throw new AppError("Amount must be greater than 0", 400);
-      }
+      if (isNaN(numAmount) || numAmount <= 0) throw new AppError("Amount must be greater than 0", 400);
+      user.profitBalance = (user.profitBalance || 0) + numAmount;
       user.totalEarnings += numAmount;
-      txType = "bonus";
+      txType = "admin_credit";
       txDescription = memo || `Admin profit credit of $${numAmount.toLocaleString()}`;
       break;
     }
+    case "credit_trading": {
+      if (isNaN(numAmount) || numAmount <= 0) throw new AppError("Amount must be greater than 0", 400);
+      user.investedBalance += numAmount;
+      txType = "admin_credit";
+      txDescription = memo || `Admin trading balance credit of $${numAmount.toLocaleString()}`;
+      break;
+    }
     case "credit_bonus": {
-      if (isNaN(numAmount) || numAmount <= 0) {
-        throw new AppError("Amount must be greater than 0", 400);
-      }
+      if (isNaN(numAmount) || numAmount <= 0) throw new AppError("Amount must be greater than 0", 400);
       user.bonus = (user.bonus || 0) + numAmount;
       txType = "bonus";
       txDescription = memo || `Admin bonus credit of $${numAmount.toLocaleString()}`;
+      break;
+    }
+    case "credit_referral_bonus": {
+      if (isNaN(numAmount) || numAmount <= 0) throw new AppError("Amount must be greater than 0", 400);
+      user.referralBonus = (user.referralBonus || 0) + numAmount;
+      txType = "bonus";
+      txDescription = memo || `Admin referral bonus credit of $${numAmount.toLocaleString()}`;
       break;
     }
     case "clear_available_balance": {
@@ -580,20 +594,20 @@ export const manageTraderBalance = async (
       break;
     }
     case "clear_all_balances": {
-      const prevSummary = `Balance: $${user.balance}, Trading: $${user.investedBalance}, Profit: $${user.totalEarnings}, Bonus: $${user.bonus || 0}`;
+      const prev = `Bal:$${user.balance},Trading:$${user.investedBalance},Profit:$${user.profitBalance||0},Bonus:$${user.bonus||0},Ref:$${user.referralBonus||0}`;
       user.balance = 0;
       user.investedBalance = 0;
+      user.profitBalance = 0;
       user.totalEarnings = 0;
       user.bonus = 0;
+      user.referralBonus = 0;
       txType = "adjustment";
       txAmount = 0;
-      txDescription = memo || `Admin cleared all balances (${prevSummary})`;
+      txDescription = memo || `Admin cleared all balances (${prev})`;
       break;
     }
     case "debit": {
-      if (isNaN(numAmount) || numAmount <= 0) {
-        throw new AppError("Debit amount must be greater than 0", 400);
-      }
+      if (isNaN(numAmount) || numAmount <= 0) throw new AppError("Debit amount must be greater than 0", 400);
       txType = "admin_debit";
       if (targetBalance === "main") {
         user.balance = Math.max(0, user.balance - numAmount);
@@ -602,11 +616,15 @@ export const manageTraderBalance = async (
         user.investedBalance = Math.max(0, user.investedBalance - numAmount);
         txDescription = memo || `Admin debited trading balance by $${numAmount.toLocaleString()}`;
       } else if (targetBalance === "profit") {
+        user.profitBalance = Math.max(0, (user.profitBalance || 0) - numAmount);
         user.totalEarnings = Math.max(0, user.totalEarnings - numAmount);
         txDescription = memo || `Admin debited profit balance by $${numAmount.toLocaleString()}`;
       } else if (targetBalance === "bonus") {
         user.bonus = Math.max(0, (user.bonus || 0) - numAmount);
         txDescription = memo || `Admin debited bonus balance by $${numAmount.toLocaleString()}`;
+      } else if (targetBalance === "referral_bonus") {
+        user.referralBonus = Math.max(0, (user.referralBonus || 0) - numAmount);
+        txDescription = memo || `Admin debited referral bonus by $${numAmount.toLocaleString()}`;
       } else {
         throw new AppError("Invalid target balance for debit", 400);
       }
@@ -618,20 +636,13 @@ export const manageTraderBalance = async (
 
   await user.save();
 
-  // Create audit transaction record
   const transaction = await Transaction.create({
     user: user._id,
     type: txType,
     amount: txAmount,
     status: "approved",
     reference,
-    meta: {
-      action,
-      targetBalance,
-      memo: txDescription,
-      performedBy: executorId,
-      timestamp: new Date(),
-    },
+    meta: { action, targetBalance, memo: txDescription, performedBy: executorId, methodId: methodId || null, timestamp: new Date() },
     reviewedBy: new mongoose.Types.ObjectId(executorId),
     reviewedAt: new Date(),
   });
@@ -641,9 +652,11 @@ export const manageTraderBalance = async (
       id: String(user._id),
       username: user.username,
       balance: user.balance,
+      profitBalance: user.profitBalance || 0,
       investedBalance: user.investedBalance,
       totalEarnings: user.totalEarnings,
       bonus: user.bonus || 0,
+      referralBonus: user.referralBonus || 0,
       totalDeposited: user.totalDeposited,
       totalWithdrawn: user.totalWithdrawn,
     },

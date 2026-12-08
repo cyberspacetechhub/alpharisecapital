@@ -135,7 +135,7 @@ export const approveDeposit = async (
         if (priorApprovedDeposits === 0 && !alreadyAwardedBonus) {
           const bonusAmount = Number((tx.amount * 0.03).toFixed(2));
           if (bonusAmount > 0) {
-            referrerUser.bonus = Number(((referrerUser.bonus || 0) + bonusAmount).toFixed(2));
+            referrerUser.referralBonus = Number(((referrerUser.referralBonus || 0) + bonusAmount).toFixed(2));
             await referrerUser.save({ session });
 
             const bonusRef = `BON-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
@@ -398,11 +398,11 @@ export const cashoutReferralBonus = async (userId: string) => {
     const user = await User.findById(userId).session(session);
     if (!user) throw new AppError("User not found", 404);
 
-    const bonus = user.bonus || 0;
+    const bonus = user.referralBonus || 0;
     if (bonus < 20) throw new AppError(`Minimum cashout is $20.00. Your current referral bonus is $${bonus.toFixed(2)}.`, 400);
 
     user.balance += bonus;
-    user.bonus = 0;
+    user.referralBonus = 0;
     await user.save({ session });
 
     const ref = `REFCO-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;

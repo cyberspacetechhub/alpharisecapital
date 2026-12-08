@@ -6,6 +6,7 @@ import { loanApi } from "../../../api/loan.api";
 import { walletLinkApi } from "../../../api/walletLink.api";
 import { investmentApi } from "../../../api/investment.api";
 import { accountServiceApi } from "../../../api/accountService.api";
+import { depositMethodApi } from "../../../api/methods.api";
 import { useAuthStore } from "../../../store/auth.store";
 import { formatCurrency, formatDate } from "../../../utils";
 import Pagination from "../../../components/common/Pagination";
@@ -117,12 +118,13 @@ export default function ClientDetailPage() {
   // Balance Action Modal state
   const [balanceModalOpen, setBalanceModalOpen] = useState(false);
   const [balanceAction, setBalanceAction] = useState<
-    "credit_balance" | "credit_profit" | "credit_bonus" | "clear_available_balance" | "clear_all_balances" | "debit"
+    "credit_balance" | "credit_profit" | "credit_trading" | "credit_bonus" | "credit_referral_bonus" | "deposit_with_method" | "clear_available_balance" | "clear_all_balances" | "debit"
   >("credit_balance");
   const [balanceAmount, setBalanceAmount] = useState("");
-  const [debitTarget, setDebitTarget] = useState<"main" | "trading" | "profit" | "bonus">("main");
+  const [debitTarget, setDebitTarget] = useState<"main" | "trading" | "profit" | "bonus" | "referral_bonus">("main");
   const [balanceMemo, setBalanceMemo] = useState("");
   const [balanceActionError, setBalanceActionError] = useState("");
+  const [selectedDepositMethodId, setSelectedDepositMethodId] = useState("");
 
   // Admin Investment for Client Modal states
   const [createInvestModalOpen, setCreateInvestModalOpen] = useState(false);
@@ -294,6 +296,13 @@ export default function ClientDetailPage() {
     queryFn: () => investmentApi.getPlans().then((r) => r.data.data),
   });
 
+  // Deposit methods for deposit modal
+  const { data: depositMethodsData = [] } = useQuery({
+    queryKey: ["deposit-methods-all"],
+    queryFn: () => depositMethodApi.getAll().then((r) => r.data.data),
+    enabled: balanceModalOpen && balanceAction === "deposit_with_method",
+  });
+
   const activePlans = plansData ?? [];
 
   // Admin Investment mutations
@@ -396,7 +405,7 @@ export default function ClientDetailPage() {
   };
 
   const openBalanceModal = (
-    action: "credit_balance" | "credit_profit" | "credit_bonus" | "clear_available_balance" | "clear_all_balances" | "debit"
+    action: "credit_balance" | "credit_profit" | "credit_trading" | "credit_bonus" | "credit_referral_bonus" | "deposit_with_method" | "clear_available_balance" | "clear_all_balances" | "debit"
   ) => {
     setBalanceAction(action);
     setBalanceAmount("");
@@ -422,6 +431,7 @@ export default function ClientDetailPage() {
       amount: amt,
       targetBalance: debitTarget,
       memo: balanceMemo.trim(),
+      methodId: balanceAction === "deposit_with_method" ? selectedDepositMethodId : undefined,
     });
   };
 
@@ -613,68 +623,34 @@ export default function ClientDetailPage() {
           </span>
         </div>
 
-        {/* 4 Balance Stats Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-4 rounded-2xl bg-[#0e1520] border border-white/10 space-y-1.5">
-            <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">Available Balance</span>
-            <span className="text-xl sm:text-2xl font-black text-white font-mono block">{formatCurrency(user.balance ?? 0)}</span>
-            <span className="text-[10px] text-slate-500 block">Main spendable funds</span>
-          </div>
-          <div className="p-4 rounded-2xl bg-[#0e1520] border border-white/10 space-y-1.5">
-            <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">Trading / Invested</span>
-            <span className="text-xl sm:text-2xl font-black text-blue-400 font-mono block">{formatCurrency(user.investedBalance ?? 0)}</span>
-            <span className="text-[10px] text-slate-500 block">Active capital in markets</span>
-          </div>
-          <div className="p-4 rounded-2xl bg-[#0e1520] border border-white/10 space-y-1.5">
-            <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">Profit / Accrued</span>
-            <span className="text-xl sm:text-2xl font-black text-[#00e676] font-mono block">{formatCurrency(user.totalEarnings ?? 0)}</span>
-            <span className="text-[10px] text-slate-500 block">Total yield compounding</span>
-          </div>
-          <div className="p-4 rounded-2xl bg-[#0e1520] border border-white/10 space-y-1.5">
-            <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">Bonus Balance</span>
-            <span className="text-xl sm:text-2xl font-black text-amber-400 font-mono block">{formatCurrency(user.bonus ?? 0)}</span>
-            <span className="text-[10px] text-slate-500 block">Promo & tier rewards</span>
-          </div>
+        {/* 5 Balance Stats Grid */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          {[
+            { label: "Account Balance", value: user.balance ?? 0, color: "text-white", sub: "Main spendable" },
+            { label: "Trading Balance", value: user.investedBalance ?? 0, color: "text-blue-400", sub: "Active in markets" },
+            { label: "Profit Balance", value: (user as any).profitBalance ?? 0, color: "text-[#00e676]", sub: "Yield earnings" },
+            { label: "Bonus Balance", value: user.bonus ?? 0, color: "text-amber-400", sub: "Promo rewards" },
+            { label: "Referral Bonus", value: (user as any).referralBonus ?? 0, color: "text-purple-400", sub: "3% commissions" },
+          ].map((b) => (
+            <div key={b.label} className="p-4 rounded-2xl bg-[#0e1520] border border-white/10 space-y-1.5">
+              <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider block">{b.label}</span>
+              <span className={`text-lg sm:text-xl font-black font-mono block ${b.color}`}>{formatCurrency(b.value)}</span>
+              <span className="text-[10px] text-slate-500 block">{b.sub}</span>
+            </div>
+          ))}
         </div>
 
         {/* Action Toolbar */}
-        <div className="flex flex-wrap gap-2.5 pt-2">
-          <button
-            onClick={() => openBalanceModal("credit_balance")}
-            className="px-3.5 py-2 rounded-xl bg-[#00c076] hover:bg-[#00e676] text-[#080c10] text-xs font-black transition-all shadow-sm"
-          >
-            + Add to Balance
-          </button>
-          <button
-            onClick={() => openBalanceModal("credit_profit")}
-            className="px-3.5 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-[#00e676] border border-emerald-500/30 text-xs font-bold transition-all"
-          >
-            + Add to Profit
-          </button>
-          <button
-            onClick={() => openBalanceModal("credit_bonus")}
-            className="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-bold transition-all"
-          >
-            + Add Bonus
-          </button>
-          <button
-            onClick={() => openBalanceModal("debit")}
-            className="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-xs font-bold transition-all"
-          >
-            - Debit Account
-          </button>
-          <button
-            onClick={() => openBalanceModal("clear_available_balance")}
-            className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 text-xs font-semibold transition-all"
-          >
-            Clear Available Balance
-          </button>
-          <button
-            onClick={() => openBalanceModal("clear_all_balances")}
-            className="px-3.5 py-2 rounded-xl bg-rose-950/40 hover:bg-rose-950/60 text-rose-400 border border-rose-800/40 text-xs font-semibold transition-all"
-          >
-            Clear All Balances
-          </button>
+        <div className="flex flex-wrap gap-2 pt-2">
+          <button onClick={() => openBalanceModal("deposit_with_method")} className="px-3 py-2 rounded-xl bg-[#00c076] hover:bg-[#00e676] text-[#080c10] text-xs font-black transition-all shadow-sm">+ Deposit</button>
+          <button onClick={() => openBalanceModal("credit_balance")} className="px-3 py-2 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 border border-teal-500/30 text-xs font-bold transition-all">+ Account Bal</button>
+          <button onClick={() => openBalanceModal("credit_profit")} className="px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-[#00e676] border border-emerald-500/30 text-xs font-bold transition-all">+ Profit Bal</button>
+          <button onClick={() => openBalanceModal("credit_trading")} className="px-3 py-2 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/30 text-xs font-bold transition-all">+ Trading Bal</button>
+          <button onClick={() => openBalanceModal("credit_bonus")} className="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/30 text-xs font-bold transition-all">+ Bonus</button>
+          <button onClick={() => openBalanceModal("credit_referral_bonus")} className="px-3 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/30 text-xs font-bold transition-all">+ Ref Bonus</button>
+          <button onClick={() => openBalanceModal("debit")} className="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-xs font-bold transition-all">- Debit</button>
+          <button onClick={() => openBalanceModal("clear_available_balance")} className="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 text-xs font-semibold transition-all">Clear Balance</button>
+          <button onClick={() => openBalanceModal("clear_all_balances")} className="px-3 py-2 rounded-xl bg-rose-950/40 hover:bg-rose-950/60 text-rose-400 border border-rose-800/40 text-xs font-semibold transition-all">Clear All</button>
         </div>
       </div>
 
@@ -685,7 +661,7 @@ export default function ClientDetailPage() {
             <div className="flex items-center gap-2">
               <h3 className="text-sm font-bold text-white uppercase tracking-wider">Referral & Network Profile</h3>
               <span className="bg-[#00c076]/20 text-[#00e676] border border-[#00c076]/30 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">
-                5% Commission Active
+                3% Commission Active
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">Sponsorship attribution and downline client registrations for this trader.</p>
@@ -761,9 +737,9 @@ export default function ClientDetailPage() {
                 </span>
               </div>
               <div className="text-right">
-                <span className="text-[10px] text-slate-400 uppercase block font-bold">Bonus Accrued</span>
-                <span className="text-base font-mono font-black text-[#00e676] mt-0.5 block">
-                  {formatCurrency(user.bonus ?? 0)}
+                <span className="text-[10px] text-slate-400 uppercase block font-bold">Ref Bonus</span>
+                <span className="text-base font-mono font-black text-purple-400 mt-0.5 block">
+                  {formatCurrency((user as any).referralBonus ?? 0)}
                 </span>
               </div>
             </div>
@@ -1400,11 +1376,14 @@ export default function ClientDetailPage() {
           <div className="relative bg-[#121822] border border-white/10 rounded-3xl shadow-2xl w-full max-w-md p-6 z-10 space-y-4 text-white">
             <div className="flex justify-between items-center border-b border-white/10 pb-3">
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                {balanceAction === "credit_balance" && "💰 Add to Available Balance"}
-                {balanceAction === "credit_profit" && "📈 Add to Profit / Yield"}
+                {balanceAction === "deposit_with_method" && "💳 Deposit (Select Method)"}
+                {balanceAction === "credit_balance" && "💰 Add to Account Balance"}
+                {balanceAction === "credit_profit" && "📈 Add to Profit Balance"}
+                {balanceAction === "credit_trading" && "📊 Add to Trading Balance"}
                 {balanceAction === "credit_bonus" && "🎁 Add Bonus Balance"}
-                {balanceAction === "debit" && "💳 Debit Trader Account"}
-                {balanceAction === "clear_available_balance" && "⚠️ Clear Available Balance"}
+                {balanceAction === "credit_referral_bonus" && "🔗 Add Referral Bonus"}
+                {balanceAction === "debit" && "💳 Debit Account"}
+                {balanceAction === "clear_available_balance" && "⚠️ Clear Account Balance"}
                 {balanceAction === "clear_all_balances" && "🚨 Clear All Balances"}
               </h3>
               <button onClick={() => setBalanceModalOpen(false)} className="text-slate-400 hover:text-white">✕</button>
@@ -1420,7 +1399,25 @@ export default function ClientDetailPage() {
 
               {balanceAction === "clear_all_balances" && (
                 <div className="p-3.5 bg-rose-500/20 border border-rose-500/40 rounded-2xl text-xs text-rose-200 leading-relaxed font-medium">
-                  🚨 <strong>Warning:</strong> This will reset all 4 balances (Main: {formatCurrency(user.balance)}, Trading: {formatCurrency(user.investedBalance)}, Profit: {formatCurrency(user.totalEarnings)}, Bonus: {formatCurrency(user.bonus ?? 0)}) to <strong>$0.00</strong>.
+                  🚨 <strong>Warning:</strong> Resets all 5 balances — Account: {formatCurrency(user.balance)}, Trading: {formatCurrency(user.investedBalance)}, Profit: {formatCurrency((user as any).profitBalance ?? 0)}, Bonus: {formatCurrency(user.bonus ?? 0)}, Ref Bonus: {formatCurrency((user as any).referralBonus ?? 0)} — to <strong>$0.00</strong>.
+                </div>
+              )}
+
+              {/* Deposit method selector */}
+              {balanceAction === "deposit_with_method" && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Select Deposit Method</label>
+                  <select
+                    value={selectedDepositMethodId}
+                    onChange={(e) => setSelectedDepositMethodId(e.target.value)}
+                    className="w-full px-4 py-2.5 rounded-xl border border-white/10 bg-[#0e1520] text-white text-xs focus:outline-none focus:border-[#00c076]"
+                  >
+                    <option value="">-- No specific method --</option>
+                    {(depositMethodsData as any[]).map((m: any) => (
+                      <option key={m._id} value={m._id}>{m.name}</option>
+                    ))}
+                  </select>
+                  <p className="text-[10px] text-slate-400 mt-1">Credits directly to account balance and increments totalDeposited.</p>
                 </div>
               )}
 
@@ -1433,10 +1430,11 @@ export default function ClientDetailPage() {
                     onChange={(e) => setDebitTarget(e.target.value as any)}
                     className="w-full px-4 py-2.5 rounded-xl border border-white/10 bg-[#0e1520] text-white text-xs focus:outline-none focus:border-[#00c076]"
                   >
-                    <option value="main">Main Available Balance (Current: {formatCurrency(user.balance ?? 0)})</option>
-                    <option value="trading">Trading / Invested Balance (Current: {formatCurrency(user.investedBalance ?? 0)})</option>
-                    <option value="profit">Profit / Accrued Earnings (Current: {formatCurrency(user.totalEarnings ?? 0)})</option>
+                    <option value="main">Account Balance (Current: {formatCurrency(user.balance ?? 0)})</option>
+                    <option value="trading">Trading Balance (Current: {formatCurrency(user.investedBalance ?? 0)})</option>
+                    <option value="profit">Profit Balance (Current: {formatCurrency((user as any).profitBalance ?? 0)})</option>
                     <option value="bonus">Bonus Balance (Current: {formatCurrency(user.bonus ?? 0)})</option>
+                    <option value="referral_bonus">Referral Bonus (Current: {formatCurrency((user as any).referralBonus ?? 0)})</option>
                   </select>
                 </div>
               )}

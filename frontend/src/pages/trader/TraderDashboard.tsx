@@ -721,7 +721,7 @@ export default function TraderDashboard() {
             </div>
             <div className="bg-[#0e1520] border border-white/10 rounded-2xl px-3.5 py-2 text-center">
               <span className="text-[10px] uppercase font-bold text-gray-400 block">Bonus Earned</span>
-              <span className="text-base font-black text-[#00e676] font-mono">{formatCurrency((dashData as any)?.bonus ?? 0)}</span>
+              <span className="text-base font-black text-[#00e676] font-mono">{formatCurrency((dashData as any)?.referralBonus ?? 0)}</span>
             </div>
           </div>
         </div>

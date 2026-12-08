@@ -27,6 +27,7 @@ export interface IUser extends Document {
   kycDocuments: string[];
   profile?: Types.ObjectId;
   balance: number;
+  profitBalance: number;
   investedBalance: number;
   pendingWithdrawal: number;
   escrow: IEscrow;
@@ -35,6 +36,7 @@ export interface IUser extends Document {
   totalInvested: number;
   totalEarnings: number;
   bonus: number;
+  referralBonus: number;
   creditScore: number;
   loanLimit: number;
   isCustomLoanLimit: boolean;
@@ -85,6 +87,7 @@ const userSchema = new Schema<IUser>(
     kycDocuments: [{ type: String }],
     profile: { type: Schema.Types.ObjectId, ref: "Profile" },
     balance: { type: Number, default: 0 },
+    profitBalance: { type: Number, default: 0 },
     investedBalance: { type: Number, default: 0 },
     pendingWithdrawal: { type: Number, default: 0 },
     escrow: {
@@ -101,6 +104,7 @@ const userSchema = new Schema<IUser>(
     totalInvested: { type: Number, default: 0 },
     totalEarnings: { type: Number, default: 0 },
     bonus: { type: Number, default: 0 },
+    referralBonus: { type: Number, default: 0 },
     creditScore: { type: Number, default: 100 },
     loanLimit: { type: Number, default: 0 },
     isCustomLoanLimit: { type: Boolean, default: false },
